@@ -429,7 +429,6 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 /* ---------- save ---------- */
 const SAVE_KEY='gearworks-save-v1';
-const TEACHER_CODE='2468'; /* 教師解鎖密碼，可自行修改 */
 function defaultSave(){ return {name:'',char:'heng',mode:'explore',unlocked:1,done:{},detector:[],xp:0,badges:[],logs:[],sound:true,logOpens:0,detOff:[]}; }
 /* Saves: versioned plain data, the previous good copy kept as a backup, and a notice when the device cannot store. */
 const SAVE_VERSION=2, SAVE_BAK=SAVE_KEY+'-backup'; let saveNotice='', storageOK=true;
@@ -1787,7 +1786,7 @@ function openExplain(cb){ const ex=R.lv.explain, sel=ex.slots.map(()=>-1);
     if(ok){ const exp={text:sentence(),correct:R.explainTries===0,tries:R.explainTries+1,evidence:null};
       const pool=R.allAttempts.map((a,i)=>Object.assign({i},a)).filter(a=>a.F>0);
       const hasPair=pool.some((a,x)=>pool.some((b,y)=>y>x&&a.task===b.task&&diffKeys(a.snap,b.snap)===1&&Math.abs(a.F-b.F)>0.5));
-      if(true){ /* evidence step removed by teacher's request */ R.explanation=exp; SFX.success(); closeModal(); cb(); return; }
+      if(true){ R.explanation=exp; SFX.success(); closeModal(); cb(); return; }
       SFX.blip(); evidenceStep(exp,pool,cb); }
     else { R.explainTries++; SFX.fail(); $('exFb').textContent=R.explainTries>=2?'對照紀錄表：所需施力最小的那次，設定是什麼？':'和你的紀錄不符，再想想。'; } }; }
 const DERIVED=['承重繩段','高度 (m)'];
@@ -1972,35 +1971,14 @@ $('recBtn').addEventListener('click',()=>{ const logs=save.logs.slice().sort((a,
   const rows=logs.map(l=>`<tr><td>${l.level}</td><td style="font-family:var(--sans)">${esc(l.title)}</td><td>${l.attempts.length}</td><td>${l.durationSec}s</td><td>${l.singleVariableRatio==null?'—':Math.round(l.singleVariableRatio*100)+'%'}</td><td>${l.failsBeforeFirstSuccess??'—'}</td><td>${l.hints??'—'}</td><td style="font-family:var(--sans);text-align:left">${esc(predTxt(l.prediction))}</td><td style="font-family:var(--sans);text-align:left">${l.explanation?esc(l.explanation.text)+(l.explanation.correct?'':'（修正 '+(l.explanation.tries-1)+' 次）')+(l.explanation.evidence?'<br>證據：第 '+l.explanation.evidence.join('、')+' 次嘗試':''):'—'}</td><td style="font-family:var(--sans);text-align:left">${(l.cert||[]).map(c=>esc(c.a)+(c.flags.length?'<br><span style="color:var(--red)">［可能有迷思用語：'+c.flags.map(esc).join('、')+'］</span>':'')).join('<br>')||'—'}</td></tr>`).join('');
   openModal(`<div class="mhead">工程紀錄（給老師看）</div><div class="mbody">${save.badges.some(b=>hasImg(BADGE_IMG[b]))?`<div class="bgal">${save.badges.filter(b=>hasImg(BADGE_IMG[b])).map(b=>`<figure><img src="${IMG[BADGE_IMG[b]].src}" alt=""><figcaption>${esc(b)}</figcaption></figure>`).join('')}</div>`:''}<p class="note">徽章：${save.badges.length?save.badges.map(esc).join('、'):'尚未取得'}｜紅字標出回答中可能的迷思用語｜「一次只改一個變因」只統計有兩個以上變因的關卡。</p>
     <div class="tblwrap"><table class="tbl"><tr><th>關</th><th>名稱</th><th>嘗試</th><th>用時</th><th>一次只改一個變因</th><th>成功前失敗</th><th>問 COG</th><th>預測</th><th>工程解釋</th><th>認證回答</th></tr>${rows||'<tr><td colspan="10" style="font-family:var(--sans)">還沒有完成的關卡</td></tr>'}</table></div>
-    <div class="mfoot"><button class="btn" id="rcCopy">複製紀錄 (JSON)</button><button class="btn" id="rcCsv">下載 CSV</button><button class="btn" id="rcAll">教師功能</button><button class="btn" id="rcReset">重設進度</button><button class="btn-primary" data-close data-focus>關閉</button></div><p class="fb" id="rcFb"></p></div>`,{wide:true});
+    <div class="mfoot"><button class="btn" id="rcCopy">複製紀錄 (JSON)</button><button class="btn" id="rcCsv">下載 CSV</button><button class="btn" id="rcReset">重設進度</button><button class="btn-primary" data-close data-focus>關閉</button></div><p class="fb" id="rcFb"></p></div>`,{wide:true});
   const payload=()=>JSON.stringify({student:save.name,character:save.char,xp:save.xp,badges:save.badges,levels:save.logs},null,2);
   $('rcCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(payload()); $('rcFb').style.color=GREEN; $('rcFb').textContent='已複製，可以貼到表單或訊息給老師。'; }catch(e){ $('rcFb').textContent='這個瀏覽器不允許複製。'; } };
   $('rcCsv').onclick=()=>{ const lines=[['座號或名字','關卡','名稱','模式','測量次數','充電計算次數','嘗試次數','用時秒','變因控制比例','成功前失敗次數','問COG次數','預測','解釋','解釋修正次數','證據（嘗試編號）','認證回答']].concat(logs.map(l=>[save.name,l.level,l.title,l.mode,l.attempts.filter(a=>!a.kind).length,l.attempts.filter(a=>a.kind==='recharge').length,l.attempts.length,l.durationSec,l.singleVariableRatio==null?'':Math.round(l.singleVariableRatio*100)+'%',l.failsBeforeFirstSuccess??'',l.hints??'',l.prediction==null?'':predTxt(l.prediction),l.explanation?l.explanation.text:'',l.explanation?l.explanation.tries-1:'',l.explanation&&l.explanation.evidence?l.explanation.evidence.join('、'):'',(l.cert||[]).map(c=>c.a).join(' / ')]));
     const csv='\ufeff'+lines.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
     try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=`機械工坊紀錄_${save.name||'學生'}.csv`; document.body.appendChild(a); a.click(); a.remove(); $('rcFb').style.color=GREEN; $('rcFb').textContent='若沒有開始下載，請改用「複製紀錄」。'; }catch(e){ $('rcFb').textContent='無法下載，請改用「複製紀錄」。'; } };
-  $('rcAll').onclick=()=>{ if($('tcBox')) return; const fb=$('rcFb'); fb.insertAdjacentHTML('beforebegin',`<div class="predict" id="tcBox" style="margin-top:12px"><input id="tcIn" type="password" inputmode="numeric" maxlength="12" aria-label="教師密碼" placeholder="教師密碼" style="width:160px;font-size:18px"><button class="btn dark" id="tcGo">全部解鎖</button><button class="btn" id="tc9">第二節：從第 9 關開始</button><button class="btn" id="tcSum">全班總覽</button></div>`); $('tcIn').focus();
-    const okPw=()=>{ if($('tcIn').value===TEACHER_CODE) return true; fb.style.color=''; fb.textContent='密碼不正確。'; return false; };
-    $('tc9').onclick=()=>{ if(!okPw()) return; save.unlocked=Math.max(save.unlocked,9); persist(); renderMap(); fb.style.color=GREEN; fb.textContent='已解鎖到第 9 關，學生可以直接從輪軸工坊開始。'; };
-    $('tcSum').onclick=()=>{ if(!okPw()) return; openClassSummary(); };
-    $('tcGo').onclick=()=>{ if($('tcIn').value===TEACHER_CODE){ save.unlocked=15; persist(); renderMap(); $('tcBox').remove(); fb.style.color=GREEN; fb.textContent='已解鎖全部關卡。'; } else { fb.style.color=''; fb.textContent='密碼不正確。'; } }; };
   $('rcReset').onclick=()=>{ if($('rcReset').dataset.sure){ const k=save.char,nm=save.name; save=defaultSave(); save.char=k; save.name=nm; persist(); closeModal(); renderMap(); } else { $('rcReset').dataset.sure='1'; $('rcReset').textContent='再按一次確認重設'; } }; });
 
-/* teacher: load several students' CSV/JSON records and see the class at a glance */
-function parseCSV(t){ const rows=[]; let row=[],f='',q=false; t=t.replace(/^\ufeff/,'');
-  for(let i=0;i<t.length;i++){ const c=t[i]; if(q){ if(c==='"'){ if(t[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=c; }
-    else if(c==='"') q=true; else if(c===','){ row.push(f); f=''; } else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n') i++; row.push(f); rows.push(row); row=[]; f=''; } else f+=c; }
-  if(f!==''||row.length){ row.push(f); rows.push(row); } return rows.filter(r=>r.some(x=>x!=='')); }
-function openClassSummary(){ const S={};
-  openModal(`<div class="mhead">全班總覽</div><div class="mbody"><p>請學生在「工程紀錄」按「下載 CSV」或「複製紀錄 (JSON)」存成檔案，收齊後在這裡一次選取（可多選）。</p>
-    <input type="file" id="csFile" accept=".csv,.json,.txt" multiple style="font-size:16px;margin:8px 0">
-    <div class="tblwrap" id="csOut"><p class="note">還沒有載入紀錄。</p></div><div class="mfoot"><button class="btn-primary" data-close data-focus>關閉</button></div></div>`,{wide:true});
-  const add=(name,lv,meas,rech,hints)=>{ const k=name||'（未填名字）'; const o=S[k]=S[k]||{lv:new Set(),meas:0,rech:0,hints:0,n:0}; o.lv.add(+lv); o.meas+=+meas||0; o.rech+=+rech||0; o.hints+=+hints||0; o.n++; };
-  const draw=()=>{ const ks=Object.keys(S).sort((a,b)=>a.localeCompare(b,'zh-Hant',{numeric:true})); if(!ks.length) return;
-    $('csOut').innerHTML=`<table class="tbl"><tr><th>學生</th><th>完成關數</th><th>平均測量次數</th><th>充電計算</th><th>問 COG</th><th>需要關心</th></tr>${ks.map(k=>{ const o=S[k], avg=o.n?o.meas/o.n:0, flag=avg>=5||o.rech>=3?'測量偏多，可能在試錯':(o.lv.size<8?'進度較慢':''); return `<tr${flag?' class="bad"':''}><td style="font-family:var(--sans)">${esc(k)}</td><td>${o.lv.size}</td><td>${avg.toFixed(1)}</td><td>${o.rech}</td><td>${o.hints}</td><td style="font-family:var(--sans)">${flag||'—'}</td></tr>`; }).join('')}</table>`; };
-  $('csFile').onchange=async e=>{ for(const f of e.target.files){ const txt=await f.text();
-      try{ if(/^\s*\{/.test(txt)){ const j=JSON.parse(txt); (j.levels||[]).forEach(l=>add(j.student,l.level,(l.attempts||[]).filter(a=>!a.kind).length,(l.attempts||[]).filter(a=>a.kind==='recharge').length,l.hints)); }
-        else { const rows=parseCSV(txt), h=rows[0]||[], ix=n=>h.indexOf(n); rows.slice(1).forEach(r=>add(r[ix('座號或名字')],r[ix('關卡')],ix('測量次數')>=0?r[ix('測量次數')]:r[ix('嘗試次數')],ix('充電計算次數')>=0?r[ix('充電計算次數')]:0,r[ix('問COG次數')])); } }catch(err){ toast(`${f.name} 讀不到，略過。`); } }
-    draw(); }; }
 /* ---------- title screen ---------- */
 const tcv=$('titleCv'), tctx=tcv.getContext('2d'), reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let titleKey=''; function drawTitle(time){ const g=tctx; g.setTransform(1,0,0,1,0,0); const kk='key_'+(save.char==='ling'?'ling':'heng'), stat=hasImg(kk)?kk:hasImg('title_bg')?'title_bg':null;
